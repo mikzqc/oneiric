@@ -120,7 +120,7 @@ export const DreamEditor: React.FC<DreamEditorProps> = ({
   onDelete,
   isModal = false,
 }) => {
-  const isEditing = !!initialDream;
+  const isEditing = !!(initialDream && initialDream.id);
   const newDraft = getInitialDraft(false);
   const recoveredEditDraft = isEditing && initialDream ? getInitialDraft(true, initialDream.id) : null;
 
