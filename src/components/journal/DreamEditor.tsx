@@ -56,6 +56,9 @@ interface DreamEditorProps {
   onCancel: () => void;
   onDelete?: () => void;
   isModal?: boolean;
+  fromDumpId?: string;
+  removeSourceDump?: boolean;
+  onRemoveSourceDumpChange?: (remove: boolean) => void;
 }
 
 const DRAFT_STORAGE_KEY = 'oneiric_active_dream_draft';
@@ -119,6 +122,9 @@ export const DreamEditor: React.FC<DreamEditorProps> = ({
   onCancel,
   onDelete,
   isModal = false,
+  fromDumpId,
+  removeSourceDump = true,
+  onRemoveSourceDumpChange,
 }) => {
   const isEditing = !!(initialDream && initialDream.id);
   const newDraft = getInitialDraft(false);
@@ -1868,6 +1874,18 @@ export const DreamEditor: React.FC<DreamEditorProps> = ({
           </div>
         )}
       </div>
+
+      {fromDumpId && !isEditing && (
+        <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-[#101a38] border border-slate-800 text-xs text-slate-300 cursor-pointer select-none hover:border-slate-700 transition-colors">
+          <input
+            type="checkbox"
+            checked={removeSourceDump}
+            onChange={(e) => onRemoveSourceDumpChange?.(e.target.checked)}
+            className="w-4 h-4 rounded border-slate-600 bg-slate-900 text-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
+          />
+          <span>Remove original fragment from Dream Dump after saving</span>
+        </label>
+      )}
 
       {/* Form Action Buttons */}
       <div className="flex items-center justify-between gap-3 pt-5 border-t border-slate-800">

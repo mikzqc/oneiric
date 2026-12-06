@@ -59,7 +59,7 @@ describe('Dream Dump to Dream Editor regression tests', () => {
     expect(stored?.title).toBe('Floating Train Station');
   });
 
-  it('links convertedToDreamId on the source Dream Dump note when saved from DreamEditorPage', async () => {
+  it('removes the source Dream Dump note by default when saved from DreamEditorPage', async () => {
     const dumpNote = await dreamDumpService.createNote('Glowing blue ocean under two moons.');
 
     render(
@@ -81,6 +81,11 @@ describe('Dream Dump to Dream Editor regression tests', () => {
       </MemoryRouter>
     );
 
+    const removeCheckbox = screen.getByLabelText(
+      /Remove original fragment from Dream Dump after saving/i
+    ) as HTMLInputElement;
+    expect(removeCheckbox).toBeChecked();
+
     const narrativeInput = screen.getByLabelText(/Dream Narrative/i) as HTMLTextAreaElement;
     expect(narrativeInput.value).toBe('Glowing blue ocean under two moons.');
 
@@ -97,6 +102,53 @@ describe('Dream Dump to Dream Editor regression tests', () => {
     const dreams = await db.dreams.toArray();
     expect(dreams).toHaveLength(1);
     expect(dreams[0].title).toBe('Twin Moons Ocean');
+
+    const deletedDump = await db.dreamDumps.get(dumpNote.id);
+    expect(deletedDump).toBeUndefined();
+  });
+
+  it('preserves and links convertedToDreamId when remove-from-dump option is unchecked', async () => {
+    const dumpNote = await dreamDumpService.createNote('Spiral staircase in an old lighthouse.');
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/journal/new',
+            state: {
+              prefillNarrative: dumpNote.content,
+              fromDumpId: dumpNote.id,
+            },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/journal/new" element={<DreamEditorPage />} />
+          <Route path="/journal" element={<div>Journal List</div>} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const removeCheckbox = screen.getByLabelText(
+      /Remove original fragment from Dream Dump after saving/i
+    ) as HTMLInputElement;
+    expect(removeCheckbox).toBeChecked();
+    fireEvent.click(removeCheckbox);
+    expect(removeCheckbox).not.toBeChecked();
+
+    const titleInput = screen.getByLabelText(/Dream Title/i) as HTMLInputElement;
+    fireEvent.change(titleInput, { target: { value: 'Lighthouse Staircase' } });
+
+    const submitBtn = screen.getByRole('button', { name: /Record Dream/i });
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('Journal List')).toBeInTheDocument();
+    });
+
+    const dreams = await db.dreams.toArray();
+    expect(dreams).toHaveLength(1);
+    expect(dreams[0].title).toBe('Lighthouse Staircase');
 
     const updatedDump = await db.dreamDumps.get(dumpNote.id);
     expect(updatedDump?.isConverted).toBe(true);

@@ -19,6 +19,7 @@ export const DreamEditorPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(!!id);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [removeSourceDump, setRemoveSourceDump] = useState(true);
 
   const prefillDate = searchParams.get('date');
   const locationState = location.state as { prefillNarrative?: string; fromDumpId?: string } | undefined;
@@ -39,7 +40,11 @@ export const DreamEditorPage: React.FC = () => {
 
   const handleSaved = async (saved: DreamEntry) => {
     if (locationState?.fromDumpId) {
-      await dreamDumpService.markConverted(locationState.fromDumpId, saved.id).catch(() => {});
+      if (removeSourceDump) {
+        await dreamDumpService.deleteNote(locationState.fromDumpId).catch(() => {});
+      } else {
+        await dreamDumpService.markConverted(locationState.fromDumpId, saved.id).catch(() => {});
+      }
     }
     navigate('/journal');
   };
@@ -112,6 +117,9 @@ export const DreamEditorPage: React.FC = () => {
           onCancel={() => navigate(-1)}
           onDelete={id ? () => setIsConfirmingDelete(true) : undefined}
           isModal={false}
+          fromDumpId={locationState?.fromDumpId}
+          removeSourceDump={removeSourceDump}
+          onRemoveSourceDumpChange={setRemoveSourceDump}
         />
       </div>
 
