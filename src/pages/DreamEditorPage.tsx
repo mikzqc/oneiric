@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { dreamService } from '../services/dreamService';
+import { dreamDumpService } from '../services/dreamDumpService';
 import { DreamEntry } from '../types/dream';
 import { DreamEditor } from '../components/journal/DreamEditor';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
@@ -36,7 +37,10 @@ export const DreamEditorPage: React.FC = () => {
     }
   }, [id, navigate]);
 
-  const handleSaved = (_saved: DreamEntry) => {
+  const handleSaved = async (saved: DreamEntry) => {
+    if (locationState?.fromDumpId) {
+      await dreamDumpService.markConverted(locationState.fromDumpId, saved.id).catch(() => {});
+    }
     navigate('/journal');
   };
 
