@@ -23,6 +23,7 @@ export const backupService = {
     const dreamSigns = (await db.dreamSigns.toArray()).filter((s) => !s.isSample);
     const dreamDumps = await db.dreamDumps.toArray();
     const goals = await db.goals.toArray();
+    const prospectiveTargets = await db.prospectiveTargets.toArray();
     const deletedIds = tombstoneService.getDeletedIds();
     const tombstones = tombstoneService.getTombstonesMap();
 
@@ -36,6 +37,7 @@ export const backupService = {
       dreamSigns,
       dreamDumps,
       goals,
+      prospectiveTargets,
       deletedIds,
       tombstones,
     };
@@ -228,6 +230,23 @@ export const backupService = {
       return { valid: false, error: 'goals must be an array.' };
     }
 
+    // Validate prospective targets if present
+    if (payload.prospectiveTargets !== undefined) {
+      if (!Array.isArray(payload.prospectiveTargets)) {
+        return { valid: false, error: 'prospectiveTargets must be an array.' };
+      }
+      for (let i = 0; i < payload.prospectiveTargets.length; i++) {
+        const target = payload.prospectiveTargets[i];
+        if (!target || typeof target !== 'object') {
+          return { valid: false, error: `Prospective target at index ${i} is not an object.` };
+        }
+        const t = target as Partial<import('../types/prospectiveMemory').ProspectiveMemoryTarget>;
+        if (!t.id || !t.date || !t.trigger || !t.action || !t.status) {
+          return { valid: false, error: `Prospective target #${i + 1} is missing required fields.` };
+        }
+      }
+    }
+
     const typedData = payload as unknown as BackupPayload;
     const dreamCount = typedData.dreams.length;
     const lucidCount = typedData.dreams.filter((d) => d.lucidity === 'lucid').length;
@@ -236,6 +255,7 @@ export const backupService = {
     const dreamSignCount = typedData.dreamSigns?.length || 0;
     const dumpCount = typedData.dreamDumps?.length || 0;
     const goalCount = typedData.goals?.length || 0;
+    const prospectiveTargetCount = typedData.prospectiveTargets?.length || 0;
 
     return {
       valid: true,
@@ -248,6 +268,7 @@ export const backupService = {
         falseAwakeningCount,
         dumpCount,
         goalCount,
+        prospectiveTargetCount,
       },
     };
   },
@@ -278,13 +299,14 @@ export const backupService = {
       }
 
       newDreamsCount = payload.dreams.length;
-      await db.transaction('rw', [db.dreams, db.techniqueLogs, db.customTags, db.dreamSigns, db.dreamDumps, db.goals], async () => {
+      await db.transaction('rw', [db.dreams, db.techniqueLogs, db.customTags, db.dreamSigns, db.dreamDumps, db.goals, db.prospectiveTargets], async () => {
         await db.dreams.clear();
         await db.techniqueLogs.clear();
         await db.customTags.clear();
         await db.dreamSigns.clear();
         await db.dreamDumps.clear();
         await db.goals.clear();
+        await db.prospectiveTargets.clear();
 
         if (payload.dreams.length > 0) {
           // Normalize dreams before insertion
@@ -315,6 +337,9 @@ export const backupService = {
         if (payload.goals && payload.goals.length > 0) {
           await db.goals.bulkAdd(payload.goals);
         }
+        if (payload.prospectiveTargets && payload.prospectiveTargets.length > 0) {
+          await db.prospectiveTargets.bulkAdd(payload.prospectiveTargets);
+        }
       });
     } else {
       // Merge mode:
@@ -333,7 +358,7 @@ export const backupService = {
 
       if (Object.keys(incomingTombstones).length > 0) {
         tombstoneService.mergeTombstones(incomingTombstones);
-        await db.transaction('rw', [db.dreams, db.techniqueLogs, db.dreamSigns, db.dreamDumps, db.goals], async () => {
+        await db.transaction('rw', [db.dreams, db.techniqueLogs, db.dreamSigns, db.dreamDumps, db.goals, db.prospectiveTargets], async () => {
           for (const [delId, delTs] of Object.entries(incomingTombstones)) {
             const localDream = await db.dreams.get(delId);
             if (localDream) {
@@ -383,6 +408,16 @@ export const backupService = {
                 tombstoneService.removeTombstone(delId);
               } else {
                 await db.goals.delete(delId);
+              }
+            }
+
+            const localProspective = await db.prospectiveTargets.get(delId);
+            if (localProspective) {
+              const localUpdated = Number(localProspective.updatedAt || localProspective.createdAt || 0);
+              if (localUpdated > delTs) {
+                tombstoneService.removeTombstone(delId);
+              } else {
+                await db.prospectiveTargets.delete(delId);
               }
             }
           }
@@ -595,7 +630,37 @@ export const backupService = {
         }
       }
 
-      await db.transaction('rw', [db.dreams, db.techniqueLogs, db.customTags, db.dreamSigns, db.dreamDumps, db.goals], async () => {
+      // 7. Merge prospective targets with Last-Write-Wins and skip deleted items
+      const prospectiveToPut: import('../types/prospectiveMemory').ProspectiveMemoryTarget[] = [];
+      if (payload.prospectiveTargets && payload.prospectiveTargets.length > 0) {
+        const existingTargets = await db.prospectiveTargets.toArray();
+        const existingMap = new Map(existingTargets.map((t) => [t.id, t]));
+
+        for (const target of payload.prospectiveTargets) {
+          const incomingUpdated = Number(target.updatedAt || target.createdAt || 0);
+          const delTimestamp = tombstoneService.getDeletionTimestamp(target.id);
+
+          if (delTimestamp !== null) {
+            if (incomingUpdated > delTimestamp) {
+              tombstoneService.removeTombstone(target.id);
+            } else {
+              continue;
+            }
+          }
+
+          const existing = existingMap.get(target.id);
+          if (!existing) {
+            prospectiveToPut.push(target);
+          } else {
+            const existingUpdated = Number(existing.updatedAt || existing.createdAt || 0);
+            if (incomingUpdated >= existingUpdated) {
+              prospectiveToPut.push(target);
+            }
+          }
+        }
+      }
+
+      await db.transaction('rw', [db.dreams, db.techniqueLogs, db.customTags, db.dreamSigns, db.dreamDumps, db.goals, db.prospectiveTargets], async () => {
         if (dreamsToPut.length > 0) {
           await db.dreams.bulkPut(dreamsToPut);
         }
@@ -613,6 +678,9 @@ export const backupService = {
         }
         if (goalsToPut.length > 0) {
           await db.goals.bulkPut(goalsToPut);
+        }
+        if (prospectiveToPut.length > 0) {
+          await db.prospectiveTargets.bulkPut(prospectiveToPut);
         }
       });
 
@@ -640,11 +708,14 @@ export const backupService = {
    * Securely wipes all local application data and clears tombstones
    */
   async wipeAllData(): Promise<void> {
-    await db.transaction('rw', [db.dreams, db.techniqueLogs, db.customTags, db.dreamSigns], async () => {
+    await db.transaction('rw', [db.dreams, db.techniqueLogs, db.customTags, db.dreamSigns, db.dreamDumps, db.goals, db.prospectiveTargets], async () => {
       await db.dreams.clear();
       await db.techniqueLogs.clear();
       await db.customTags.clear();
       await db.dreamSigns.clear();
+      await db.dreamDumps.clear();
+      await db.goals.clear();
+      await db.prospectiveTargets.clear();
     });
     trashService.clearAllTrash();
     tombstoneService.clearTombstones();

@@ -3,6 +3,7 @@ import { TechniqueLog } from './technique';
 import { DreamSign } from './dreamSign';
 import { DreamDumpNote } from './dreamDump';
 import { GoalItem } from './goal';
+import { ProspectiveMemoryTarget } from './prospectiveMemory';
 
 export interface CustomTag {
   id: string;
@@ -20,6 +21,7 @@ export interface BackupPayload {
   dreamSigns?: DreamSign[];
   dreamDumps?: DreamDumpNote[];
   goals?: GoalItem[];
+  prospectiveTargets?: ProspectiveMemoryTarget[];
   deletedIds?: string[];
   tombstones?: Record<string, number>; // ID -> deletion timestamp for deterministic conflict resolution
 }
@@ -49,5 +51,6 @@ export interface ImportValidationResult {
     falseAwakeningCount?: number;
     dumpCount?: number;
     goalCount?: number;
+    prospectiveTargetCount?: number;
   };
 }

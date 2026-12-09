@@ -5,6 +5,7 @@ import { CustomTag } from '../types/backup';
 import { DreamSign } from '../types/dreamSign';
 import { DreamDumpNote } from '../types/dreamDump';
 import { GoalItem } from '../types/goal';
+import { ProspectiveMemoryTarget } from '../types/prospectiveMemory';
 
 export class OneiricDatabase extends Dexie {
   dreams!: Table<DreamEntry, string>;
@@ -13,6 +14,7 @@ export class OneiricDatabase extends Dexie {
   dreamSigns!: Table<DreamSign, string>;
   dreamDumps!: Table<DreamDumpNote, string>;
   goals!: Table<GoalItem, string>;
+  prospectiveTargets!: Table<ProspectiveMemoryTarget, string>;
 
   constructor() {
     super('OneiricDB');
@@ -60,6 +62,17 @@ export class OneiricDatabase extends Dexie {
       dreamSigns: 'id, name, category, status, distinctDreamCount, lastOccurred, isRealityCheckReminder, createdAt, updatedAt, *keywords, isSample',
       dreamDumps: 'id, createdAt, updatedAt',
       goals: 'id, status, category, targetDate, createdAt, updatedAt',
+    });
+
+    // Version 5: Prospective Memory Training
+    this.version(5).stores({
+      dreams: 'id, date, lucidity, falseAwakening, isPrivate, createdAt, updatedAt, *tags, *emotions, isSample',
+      techniqueLogs: 'id, date, technique, outcome, createdAt, isSample',
+      customTags: 'id, name, createdAt',
+      dreamSigns: 'id, name, category, status, distinctDreamCount, lastOccurred, isRealityCheckReminder, createdAt, updatedAt, *keywords, isSample',
+      dreamDumps: 'id, createdAt, updatedAt',
+      goals: 'id, status, category, targetDate, createdAt, updatedAt',
+      prospectiveTargets: 'id, date, status, createdAt, updatedAt',
     });
   }
 }

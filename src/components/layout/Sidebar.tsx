@@ -17,6 +17,7 @@ import {
   PenLine,
   Target,
   ShieldCheck,
+  ListChecks,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -46,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
         { to: '/lucid', label: 'Lucid Dreams', icon: Eye },
         { to: '/false-awakenings', label: 'False Awakenings', icon: AlertTriangle },
         { to: '/techniques', label: 'Techniques Guide', icon: Brain },
+        { to: '/prospective-memory', label: 'Prospective Memory', icon: ListChecks },
       ],
     },
     {
