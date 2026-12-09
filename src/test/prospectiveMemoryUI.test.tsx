@@ -50,9 +50,13 @@ describe('ProspectiveMemoryPage UI', () => {
     const missedButtons = screen.getAllByRole('button', { name: /^missed$/i });
     fireEvent.click(missedButtons[1]);
 
+    const didntOccurButtons = screen.getAllByRole('button', { name: /didn't occur/i });
+    fireEvent.click(didntOccurButtons[2]);
+
     await waitFor(() => {
       expect(screen.getAllByText('50%').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText(/2 resolved targets/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 didn't occur/i)).toBeInTheDocument();
     });
 
     // Reset statuses back to pending

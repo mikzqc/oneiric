@@ -1,4 +1,4 @@
-export type ProspectiveTargetStatus = 'pending' | 'completed' | 'missed';
+export type ProspectiveTargetStatus = 'pending' | 'completed' | 'missed' | 'not_occurred';
 
 export interface ProspectiveMemoryTarget {
   id: string;
@@ -22,19 +22,22 @@ export interface DailyProspectiveSummary {
   total: number;
   completed: number;
   missed: number;
+  notOccurred: number;
   pending: number;
-  rate: number; // Percentage 0-100 of resolved targets (or 0 if none resolved)
+  rate: number; // Percentage 0-100 of occurred resolved targets (or 0 if none resolved)
 }
 
 export interface ProspectiveMemoryStats {
   todayTotal: number;
   todayCompleted: number;
   todayMissed: number;
+  todayNotOccurred: number;
   todayPending: number;
   todayRate: number;
   historicalTotal: number;
   historicalCompleted: number;
   historicalMissed: number;
+  historicalNotOccurred: number;
   historicalResolved: number;
   historicalRate: number;
   daysPracticed: number;

@@ -70,6 +70,126 @@ export const PROSPECTIVE_TARGET_POOL: ProspectiveMemoryTemplate[] = [
     trigger: 'When I sit down at my desk or workspace',
     action: 'Tap the surface twice and silently state "I am awake."',
   },
+  {
+    trigger: 'The next time I walk through a doorway',
+    action: 'Pause for one second and check my surroundings.',
+  },
+  {
+    trigger: 'When I turn on a light switch',
+    action: 'Verify that the light behaves normally.',
+  },
+  {
+    trigger: 'The next time I see my reflection in a mirror',
+    action: 'Notice my hands and verify my reflection looks normal.',
+  },
+  {
+    trigger: 'When I hear a phone notification chime',
+    action: 'Touch my right shoulder before checking the screen.',
+  },
+  {
+    trigger: 'The next time I tie or put on my shoes',
+    action: 'Count from 1 to 5 slowly.',
+  },
+  {
+    trigger: 'When I take my first sip of water or tea',
+    action: 'Ask myself: "Am I dreaming right now?"',
+  },
+  {
+    trigger: 'The next time I see a bird',
+    action: 'Notice its color and take one deep breath.',
+  },
+  {
+    trigger: 'When I lock or unlock a door',
+    action: 'Gently press my palms together.',
+  },
+  {
+    trigger: 'The next time I hear laughter',
+    action: 'Touch my chin and notice where I am.',
+  },
+  {
+    trigger: 'When I pick up my keys',
+    action: 'Look closely at the metal texture and say "aware."',
+  },
+  {
+    trigger: 'The next time I read a street sign or billboard',
+    action: 'Look away and read it a second time to check for changes.',
+  },
+  {
+    trigger: 'When I sit down to eat dinner',
+    action: 'Recall one detail from my morning.',
+  },
+  {
+    trigger: 'The next time I hear music playing',
+    action: 'Tap my foot three times.',
+  },
+  {
+    trigger: 'When I open a window or curtains',
+    action: 'Notice the light and ask how I got here.',
+  },
+  {
+    trigger: 'The next time I see a bicycle',
+    action: 'Touch my nose lightly.',
+  },
+  {
+    trigger: 'When I plug in a charger',
+    action: 'Check the time on a clock or screen twice.',
+  },
+  {
+    trigger: 'The next time I sneeze or yawn',
+    action: 'Perform a quick finger-count check.',
+  },
+  {
+    trigger: 'When I step onto an elevator or escalator',
+    action: 'Notice the sensation of gravity and balance.',
+  },
+  {
+    trigger: 'The next time I see a cat',
+    action: 'Silently repeat the phrase "next time I dream, I will know."',
+  },
+  {
+    trigger: 'When I put on headphones or earbuds',
+    action: 'Touch my left wrist.',
+  },
+  {
+    trigger: 'The next time I wait at a traffic light or crosswalk',
+    action: 'Scan the horizon and notice three details.',
+  },
+  {
+    trigger: 'When I open a book or notebook',
+    action: 'Read the first line twice to confirm the text is stable.',
+  },
+  {
+    trigger: 'The next time I feel a breeze or wind',
+    action: 'Clench and release my fists once.',
+  },
+  {
+    trigger: 'When I turn off a faucet or tap',
+    action: 'Pause and recall my current intention.',
+  },
+  {
+    trigger: 'The next time I see a yellow object',
+    action: 'Look at my left hand and count my fingers.',
+  },
+  {
+    trigger: 'When I get into bed at night',
+    action: 'Set the intention to notice the next dream sign.',
+  },
+  {
+    trigger: 'The next time I hear a siren or horn',
+    action: 'Take a slow breath and check my surroundings.',
+  },
+  {
+    trigger: 'When I zip up a jacket or bag',
+    action: 'Touch my earlobe and notice my posture.',
+  },
+  {
+    trigger: 'The next time I see the moon or clouds',
+    action: 'Ask myself whether anything around me feels unusual.',
+  },
+  {
+    trigger: 'When I finish a conversation',
+    action: 'Remember the word "clarity" and check the time.',
+  },
 ];
 
 export interface CreateProspectiveTargetInput {
@@ -315,13 +435,16 @@ export const prospectiveMemoryService = {
     const todayTotal = todayTargets.length;
     const todayCompleted = todayTargets.filter((t) => t.status === 'completed').length;
     const todayMissed = todayTargets.filter((t) => t.status === 'missed').length;
+    const todayNotOccurred = todayTargets.filter((t) => t.status === 'not_occurred').length;
     const todayPending = todayTargets.filter((t) => t.status === 'pending').length;
+    const todayOccurredTotal = todayTotal - todayNotOccurred;
     const todayRate =
-      todayTotal > 0 ? Math.round((todayCompleted / todayTotal) * 100) : 0;
+      todayOccurredTotal > 0 ? Math.round((todayCompleted / todayOccurredTotal) * 100) : 0;
 
     const historicalTotal = all.length;
     const historicalCompleted = all.filter((t) => t.status === 'completed').length;
     const historicalMissed = all.filter((t) => t.status === 'missed').length;
+    const historicalNotOccurred = all.filter((t) => t.status === 'not_occurred').length;
     const historicalResolved = historicalCompleted + historicalMissed;
     const historicalRate =
       historicalResolved > 0
@@ -334,21 +457,24 @@ export const prospectiveMemoryService = {
         const total = items.length;
         const completed = items.filter((t) => t.status === 'completed').length;
         const missed = items.filter((t) => t.status === 'missed').length;
+        const notOccurred = items.filter((t) => t.status === 'not_occurred').length;
         const pending = items.filter((t) => t.status === 'pending').length;
         const resolved = completed + missed;
         const rate = resolved > 0 ? Math.round((completed / resolved) * 100) : 0;
-        return { date, total, completed, missed, pending, rate };
+        return { date, total, completed, missed, notOccurred, pending, rate };
       });
 
     return {
       todayTotal,
       todayCompleted,
       todayMissed,
+      todayNotOccurred,
       todayPending,
       todayRate,
       historicalTotal,
       historicalCompleted,
       historicalMissed,
+      historicalNotOccurred,
       historicalResolved,
       historicalRate,
       daysPracticed: byDate.size,

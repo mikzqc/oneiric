@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   CheckCircle2,
   XCircle,
+  MinusCircle,
   Clock,
   Plus,
   RefreshCw,
@@ -149,7 +150,7 @@ export const ProspectiveMemoryPage: React.FC = () => {
 
   const handleToggleStatus = async (
     target: ProspectiveMemoryTarget,
-    desiredStatus: 'completed' | 'missed'
+    desiredStatus: 'completed' | 'missed' | 'not_occurred'
   ) => {
     const nextStatus: ProspectiveTargetStatus =
       target.status === desiredStatus ? 'pending' : desiredStatus;
@@ -198,10 +199,13 @@ export const ProspectiveMemoryPage: React.FC = () => {
 
   const completedCount = targets.filter((t) => t.status === 'completed').length;
   const missedCount = targets.filter((t) => t.status === 'missed').length;
+  const notOccurredCount = targets.filter((t) => t.status === 'not_occurred').length;
   const pendingCount = targets.filter((t) => t.status === 'pending').length;
   const totalCount = targets.length;
-  const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-  const hasResolvedToday = completedCount > 0 || missedCount > 0;
+  const occurredTotal = totalCount - notOccurredCount;
+  const progressPercent =
+    occurredTotal > 0 ? Math.round((completedCount / occurredTotal) * 100) : 0;
+  const hasResolvedToday = completedCount > 0 || missedCount > 0 || notOccurredCount > 0;
   const isViewingToday = selectedDate === todayStr;
 
   if (isLoading) {
@@ -325,7 +329,7 @@ export const ProspectiveMemoryPage: React.FC = () => {
           <div className="h-2 w-full rounded-md bg-slate-800/90 overflow-hidden">
             <div
               className={`h-full transition-all duration-300 ${
-                totalCount > 0 && completedCount === totalCount
+                occurredTotal > 0 && completedCount === occurredTotal
                   ? 'bg-emerald-500/80'
                   : 'bg-blue-500'
               }`}
@@ -337,6 +341,7 @@ export const ProspectiveMemoryPage: React.FC = () => {
               <span>{pendingCount} pending</span>
               <span>{completedCount} completed</span>
               {missedCount > 0 && <span>{missedCount} missed</span>}
+              {notOccurredCount > 0 && <span>{notOccurredCount} didn&apos;t occur</span>}
             </div>
           )}
         </div>
@@ -362,6 +367,7 @@ export const ProspectiveMemoryPage: React.FC = () => {
           {targets.map((target) => {
             const isCompleted = target.status === 'completed';
             const isMissed = target.status === 'missed';
+            const isNotOccurred = target.status === 'not_occurred';
 
             return (
               <div
@@ -371,6 +377,8 @@ export const ProspectiveMemoryPage: React.FC = () => {
                     ? 'bg-emerald-950/15 border-emerald-800/50'
                     : isMissed
                     ? 'bg-slate-900/40 border-slate-800/70'
+                    : isNotOccurred
+                    ? 'bg-slate-900/35 border-slate-800/60'
                     : 'bg-slate-900/60 border-slate-800/80'
                 }`}
               >
@@ -390,7 +398,13 @@ export const ProspectiveMemoryPage: React.FC = () => {
                           Missed
                         </span>
                       )}
-                      {!isCompleted && !isMissed && (
+                      {isNotOccurred && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800/60 text-slate-400 border border-slate-700/60">
+                          <MinusCircle className="w-3 h-3" />
+                          Didn&apos;t Occur
+                        </span>
+                      )}
+                      {!isCompleted && !isMissed && !isNotOccurred && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80">
                           <Clock className="w-3 h-3 text-slate-400" />
                           Pending
@@ -431,7 +445,7 @@ export const ProspectiveMemoryPage: React.FC = () => {
 
                   {/* Quick Status & Edit/Delete Controls */}
                   <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Button
                         size="xs"
                         variant={isCompleted ? 'primary' : 'secondary'}
@@ -451,6 +465,20 @@ export const ProspectiveMemoryPage: React.FC = () => {
                         title={isMissed ? 'Reset to pending' : 'Mark as missed'}
                       >
                         Missed
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant={isNotOccurred ? 'secondary' : 'outline'}
+                        icon={<MinusCircle className="w-3.5 h-3.5" />}
+                        onClick={() => handleToggleStatus(target, 'not_occurred')}
+                        aria-pressed={isNotOccurred}
+                        title={
+                          isNotOccurred
+                            ? 'Reset to pending'
+                            : 'Trigger did not occur today'
+                        }
+                      >
+                        Didn&apos;t Occur
                       </Button>
                     </div>
 

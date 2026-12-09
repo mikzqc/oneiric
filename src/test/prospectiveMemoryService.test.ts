@@ -71,6 +71,10 @@ describe('Prospective Memory Training Service', () => {
     expect(missed.status).toBe('missed');
     expect(missed.completedAt).toBeDefined();
 
+    const notOccurred = await prospectiveMemoryService.setTargetStatus(target.id, 'not_occurred');
+    expect(notOccurred.status).toBe('not_occurred');
+    expect(notOccurred.completedAt).toBeDefined();
+
     const reset = await prospectiveMemoryService.setTargetStatus(target.id, 'pending');
     expect(reset.status).toBe('pending');
     expect(reset.completedAt).toBeUndefined();
