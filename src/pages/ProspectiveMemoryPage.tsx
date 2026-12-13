@@ -356,8 +356,12 @@ export const ProspectiveMemoryPage: React.FC = () => {
               ? 'No targets set for today'
               : `No targets recorded for ${formatDate(selectedDate)}`
           }
-          description="Create your own trigger-action pairs or load a set of 4 classic prospective memory exercises to practice today."
-          actionText="Load Example Set"
+          description={
+            (stats?.historicalTotal ?? 0) > 0
+              ? 'Create your own trigger-action pairs or generate a fresh set of 4 prospective memory exercises for this day.'
+              : 'Create your own trigger-action pairs or load a set of 4 classic prospective memory exercises to practice today.'
+          }
+          actionText={(stats?.historicalTotal ?? 0) > 0 ? 'Generate Fresh Set' : 'Load Example Set'}
           onAction={handleRequestFreshSet}
           secondaryActionText="Create Custom Target"
           onSecondaryAction={openCreateModal}

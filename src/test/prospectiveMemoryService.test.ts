@@ -120,27 +120,36 @@ describe('Prospective Memory Training Service', () => {
     expect(reset.every((t) => t.status === 'pending' && t.completedAt === undefined)).toBe(true);
   });
 
-  it('generates a fresh set of 4 targets for a date while preserving other dates', async () => {
-    const yesterday = await prospectiveMemoryService.createTarget({
-      date: '2026-12-08',
-      trigger: 'Yesterday trigger',
-      action: 'Yesterday action',
-    });
-    await prospectiveMemoryService.setTargetStatus(yesterday.id, 'completed');
-
-    const firstSet = await prospectiveMemoryService.generateFreshSetForDate('2026-12-09', 4);
-    expect(firstSet).toHaveLength(4);
-    expect(firstSet.map((t) => t.trigger)).toEqual(
+  it('loads starter examples when DB is empty and generates non-repeating fresh sets on subsequent days', async () => {
+    // Day 1 (empty DB): loads the 4 classic starter examples
+    const day1Set = await prospectiveMemoryService.generateFreshSetForDate('2026-12-08', 4);
+    expect(day1Set).toHaveLength(4);
+    expect(day1Set.map((t) => t.trigger)).toEqual(
       EXAMPLE_PROSPECTIVE_TARGETS.map((e) => e.trigger)
     );
+    await prospectiveMemoryService.setTargetStatus(day1Set[0].id, 'completed');
 
-    const secondSet = await prospectiveMemoryService.generateFreshSetForDate('2026-12-09', 4);
-    expect(secondSet).toHaveLength(4);
+    // Day 2 (prior history exists): immediately generates a fresh set excluding Day 1's triggers
+    const day2Set = await prospectiveMemoryService.generateFreshSetForDate('2026-12-09', 4);
+    expect(day2Set).toHaveLength(4);
+    const day1Triggers = new Set(day1Set.map((t) => t.trigger.trim().toLowerCase()));
+    for (const target of day2Set) {
+      expect(day1Triggers.has(target.trigger.trim().toLowerCase())).toBe(false);
+    }
 
-    // Yesterday's historical record is untouched
-    const yesterdayAfter = await prospectiveMemoryService.getTargetsByDate('2026-12-08');
-    expect(yesterdayAfter).toHaveLength(1);
-    expect(yesterdayAfter[0].status).toBe('completed');
+    // Regenerating on Day 2 excludes both Day 1 and current Day 2 triggers
+    const day2Regen = await prospectiveMemoryService.generateFreshSetForDate('2026-12-09', 4);
+    expect(day2Regen).toHaveLength(4);
+    const day2Triggers = new Set(day2Set.map((t) => t.trigger.trim().toLowerCase()));
+    for (const target of day2Regen) {
+      expect(day1Triggers.has(target.trigger.trim().toLowerCase())).toBe(false);
+      expect(day2Triggers.has(target.trigger.trim().toLowerCase())).toBe(false);
+    }
+
+    // Day 1's historical record is untouched
+    const day1After = await prospectiveMemoryService.getTargetsByDate('2026-12-08');
+    expect(day1After).toHaveLength(4);
+    expect(day1After[0].status).toBe('completed');
   });
 
   it('computes accurate daily and historical completion statistics', async () => {

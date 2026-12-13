@@ -17,6 +17,15 @@ function generateId(): string {
   return `pmt-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
 }
 
+function shuffleArray<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export const EXAMPLE_PROSPECTIVE_TARGETS: ProspectiveMemoryTemplate[] = [
   {
     trigger: 'When I take my first bite of lunch',
@@ -374,23 +383,47 @@ export const prospectiveMemoryService = {
     date: string = getTodayDateString(),
     count: number = 4
   ): Promise<ProspectiveMemoryTarget[]> {
-    const existingForDate = await this.getTargetsByDate(date);
+    const allTargets = await this.getAllTargets();
+    const existingForDate = allTargets.filter((t) => t.date === date);
     const existingTriggers = new Set(
       existingForDate.map((t) => t.trigger.trim().toLowerCase())
     );
 
-    // If the user has never generated targets on this date before, start with the 4 classic examples.
-    // Otherwise, prefer templates not already in today's set so the fresh set feels genuinely new.
+    // Only return the 4 starter example targets when the user has zero targets anywhere in history.
+    // Once they have prior training history, every new day draws a fresh set from the full pool
+    // while avoiding triggers used in recent days.
     let selected: ProspectiveMemoryTemplate[];
-    if (existingForDate.length === 0) {
+    if (allTargets.length === 0) {
       selected = EXAMPLE_PROSPECTIVE_TARGETS.slice(0, count);
     } else {
-      const unused = PROSPECTIVE_TARGET_POOL.filter(
-        (tpl) => !existingTriggers.has(tpl.trigger.trim().toLowerCase())
+      const recentDates = new Set<string>();
+      for (const t of allTargets) {
+        if (t.date !== date) {
+          recentDates.add(t.date);
+          if (recentDates.size >= 7) break;
+        }
+      }
+
+      const recentTriggers = new Set<string>(existingTriggers);
+      for (const t of allTargets) {
+        if (recentDates.has(t.date)) {
+          recentTriggers.add(t.trigger.trim().toLowerCase());
+        }
+      }
+
+      const freshPool = PROSPECTIVE_TARGET_POOL.filter(
+        (tpl) => !recentTriggers.has(tpl.trigger.trim().toLowerCase())
       );
-      const sourcePool = unused.length >= count ? unused : PROSPECTIVE_TARGET_POOL;
-      const shuffled = [...sourcePool].sort(() => Math.random() - 0.5);
-      selected = shuffled.slice(0, count);
+
+      if (freshPool.length >= count) {
+        selected = shuffleArray(freshPool).slice(0, count);
+      } else {
+        const nonTodayPool = PROSPECTIVE_TARGET_POOL.filter(
+          (tpl) => !existingTriggers.has(tpl.trigger.trim().toLowerCase())
+        );
+        const fallbackPool = nonTodayPool.length >= count ? nonTodayPool : PROSPECTIVE_TARGET_POOL;
+        selected = shuffleArray(fallbackPool).slice(0, count);
+      }
     }
 
     const baseNow = Date.now();
