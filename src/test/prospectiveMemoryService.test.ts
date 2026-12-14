@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { db } from '../db/database';
 import {
   prospectiveMemoryService,
   EXAMPLE_PROSPECTIVE_TARGETS,
 } from '../services/prospectiveMemoryService';
 import { backupService } from '../services/backupService';
+import { syncService } from '../services/syncService';
 import { tombstoneService } from '../utils/tombstones';
 
 describe('Prospective Memory Training Service', () => {
@@ -12,6 +13,7 @@ describe('Prospective Memory Training Service', () => {
     await db.prospectiveTargets.clear();
     await db.dreams.clear();
     localStorage.clear();
+    vi.restoreAllMocks();
   });
 
   it('creates and retrieves targets by date with validation', async () => {
@@ -219,5 +221,95 @@ describe('Prospective Memory Training Service', () => {
     expect(restored).toHaveLength(1);
     expect(restored[0].trigger).toBe('When I enter my house');
     expect(restored[0].status).toBe('completed');
+  });
+
+  it('syncs prospective targets, status updates, and tombstones across devices via syncService', async () => {
+    const cloudStore: Record<string, unknown> = {};
+    globalThis.fetch = vi.fn().mockImplementation(async (url: string, options?: RequestInit) => {
+      const method = options?.method || 'GET';
+      if (method === 'POST') {
+        const id = 'pm-vault-123';
+        cloudStore[id] = JSON.parse(options?.body as string);
+        return { ok: true, status: 201, json: async () => ({ id }) };
+      }
+      if (method === 'GET') {
+        const id = url.includes('id=')
+          ? new URL(url, 'http://localhost').searchParams.get('id') || ''
+          : url.split('/').pop() || '';
+        if (!cloudStore[id]) {
+          return { ok: false, status: 404, json: async () => ({}) };
+        }
+        return { ok: true, status: 200, json: async () => cloudStore[id] };
+      }
+      if (method === 'PUT') {
+        const id = url.includes('id=')
+          ? new URL(url, 'http://localhost').searchParams.get('id') || ''
+          : url.split('/').pop() || '';
+        cloudStore[id] = JSON.parse(options?.body as string);
+        return { ok: true, status: 200, json: async () => ({ status: 0 }) };
+      }
+      return { ok: false, status: 400 };
+    }) as unknown as typeof fetch;
+
+    // Device A creates two targets and initializes a sync vault
+    const t1 = await prospectiveMemoryService.createTarget({
+      date: '2026-12-14',
+      trigger: 'When I take my first bite of lunch',
+      action: 'Touch my left ear.',
+    });
+    const t2 = await prospectiveMemoryService.createTarget({
+      date: '2026-12-14',
+      trigger: 'When someone says my name',
+      action: 'Count backwards from 10.',
+    });
+
+    const { unifiedKey } = await syncService.createVault({
+      passphrase: 'prospective-memory-sync-passphrase-123',
+      deviceName: 'Device A',
+    });
+
+    // Save Device A credentials & clear local state to simulate Device B
+    const deviceACreds = localStorage.getItem('oneiric_sync_vault');
+    const deviceATombstones = localStorage.getItem('oneiric_tombstones');
+    await db.prospectiveTargets.clear();
+    localStorage.clear();
+
+    // Device B connects to the vault and receives both targets
+    const connectRes = await syncService.connectVault(unifiedKey, undefined, 'Device B');
+    expect(connectRes.success).toBe(true);
+    expect(connectRes.newProspectiveTargetsCount).toBe(2);
+
+    const onDeviceB = await prospectiveMemoryService.getTargetsByDate('2026-12-14');
+    expect(onDeviceB).toHaveLength(2);
+
+    // Device B marks t1 completed, creates a new target t3, and deletes t2
+    await new Promise((r) => setTimeout(r, 10));
+    await prospectiveMemoryService.setTargetStatus(t1.id, 'completed');
+    const t3 = await prospectiveMemoryService.createTarget({
+      date: '2026-12-14',
+      trigger: 'When I enter my house',
+      action: 'Snap my fingers.',
+    });
+    await prospectiveMemoryService.deleteTarget(t2.id);
+
+    const bSyncRes = await syncService.syncNow();
+    expect(bSyncRes.success).toBe(true);
+
+    // Switch back to Device A's local state (still has t1 pending and t2 present)
+    await db.prospectiveTargets.clear();
+    await db.prospectiveTargets.bulkAdd([t1, t2]);
+    localStorage.clear();
+    if (deviceACreds) localStorage.setItem('oneiric_sync_vault', deviceACreds);
+    if (deviceATombstones) localStorage.setItem('oneiric_tombstones', deviceATombstones);
+
+    // Device A syncs and receives t1=completed, t3 added, and t2 deleted
+    const aSyncRes = await syncService.syncNow();
+    expect(aSyncRes.success).toBe(true);
+    expect(aSyncRes.newProspectiveTargetsCount).toBe(1);
+
+    const onDeviceAAfter = await prospectiveMemoryService.getTargetsByDate('2026-12-14');
+    expect(onDeviceAAfter.map((t) => t.id).sort()).toEqual([t1.id, t3.id].sort());
+    expect(onDeviceAAfter.find((t) => t.id === t1.id)?.status).toBe('completed');
+    expect(onDeviceAAfter.find((t) => t.id === t2.id)).toBeUndefined();
   });
 });

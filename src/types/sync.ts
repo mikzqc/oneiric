@@ -61,6 +61,7 @@ export interface SyncResult {
   pulledCount: number;
   newDreamsCount: number;
   pushedCount: number;
+  newProspectiveTargetsCount?: number;
   timestamp: string;
   error?: string;
 }

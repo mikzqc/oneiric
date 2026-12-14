@@ -4,6 +4,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { db } from '../db/database';
 import { ProspectiveMemoryPage } from '../pages/ProspectiveMemoryPage';
+import { prospectiveMemoryService } from '../services/prospectiveMemoryService';
+import { getTodayDateString } from '../utils/dateUtils';
 
 describe('ProspectiveMemoryPage UI', () => {
   beforeEach(async () => {
@@ -105,5 +107,25 @@ describe('ProspectiveMemoryPage UI', () => {
     await waitFor(() => {
       expect(screen.queryByText('When I open a doorway')).not.toBeInTheDocument();
     });
+  });
+
+  it('refreshes displayed targets when a sync/import event arrives', async () => {
+    render(
+      <BrowserRouter>
+        <ProspectiveMemoryPage />
+      </BrowserRouter>
+    );
+
+    await screen.findByText(/no targets set for today/i);
+
+    await prospectiveMemoryService.createTarget({
+      date: getTodayDateString(),
+      trigger: 'Synced from mobile device',
+      action: 'Count fingers on left hand.',
+    });
+    window.dispatchEvent(new CustomEvent('oneiric:dream-saved'));
+
+    expect(await screen.findByText('Synced from mobile device')).toBeInTheDocument();
+    expect(screen.getByText('Count fingers on left hand.')).toBeInTheDocument();
   });
 });

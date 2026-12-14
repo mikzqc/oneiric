@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { prospectiveMemoryService } from '../services/prospectiveMemoryService';
+import { syncService } from '../services/syncService';
 import {
   ProspectiveMemoryStats,
   ProspectiveMemoryTarget,
@@ -82,6 +83,22 @@ export const ProspectiveMemoryPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const handleExternalDataChange = () => {
+      void loadData();
+    };
+    window.addEventListener('oneiric:dream-saved', handleExternalDataChange);
+    return () => {
+      window.removeEventListener('oneiric:dream-saved', handleExternalDataChange);
+    };
+  }, [loadData]);
+
+  useEffect(() => {
+    if (syncService.isConfigured()) {
+      syncService.triggerAutoSync({ immediate: true });
+    }
+  }, []);
 
   const openCreateModal = () => {
     setEditingTarget(null);

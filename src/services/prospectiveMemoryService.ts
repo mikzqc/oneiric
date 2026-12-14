@@ -440,12 +440,15 @@ export const prospectiveMemoryService = {
     await db.transaction('rw', db.prospectiveTargets, async () => {
       for (const old of existingForDate) {
         await db.prospectiveTargets.delete(old.id);
-        tombstoneService.recordDeletion(old.id);
       }
       if (created.length > 0) {
         await db.prospectiveTargets.bulkAdd(created);
       }
     });
+
+    for (const old of existingForDate) {
+      tombstoneService.recordDeletion(old.id);
+    }
 
     syncService.triggerAutoSync();
     return created;

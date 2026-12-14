@@ -279,9 +279,18 @@ export const backupService = {
   async importData(
     payload: BackupPayload,
     mode: 'merge' | 'replace'
-  ): Promise<{ dreamCount: number; newDreamsCount: number; techniqueCount: number; signCount: number }> {
+  ): Promise<{
+    dreamCount: number;
+    newDreamsCount: number;
+    techniqueCount: number;
+    signCount: number;
+    prospectiveTargetCount: number;
+    newProspectiveTargetsCount: number;
+  }> {
     const signs = payload.dreamSigns || [];
+    const incomingProspectiveTargets = payload.prospectiveTargets || [];
     let newDreamsCount = 0;
+    let newProspectiveTargetsCount = 0;
 
     if (mode === 'replace') {
       const currentCount = await db.dreams.count();
@@ -299,6 +308,7 @@ export const backupService = {
       }
 
       newDreamsCount = payload.dreams.length;
+      newProspectiveTargetsCount = incomingProspectiveTargets.length;
       await db.transaction('rw', [db.dreams, db.techniqueLogs, db.customTags, db.dreamSigns, db.dreamDumps, db.goals, db.prospectiveTargets], async () => {
         await db.dreams.clear();
         await db.techniqueLogs.clear();
@@ -650,6 +660,7 @@ export const backupService = {
 
           const existing = existingMap.get(target.id);
           if (!existing) {
+            newProspectiveTargetsCount++;
             prospectiveToPut.push(target);
           } else {
             const existingUpdated = Number(existing.updatedAt || existing.createdAt || 0);
@@ -701,6 +712,8 @@ export const backupService = {
       newDreamsCount,
       techniqueCount: payload.techniqueLogs?.length || 0,
       signCount: signs.length,
+      prospectiveTargetCount: incomingProspectiveTargets.length,
+      newProspectiveTargetsCount,
     };
   },
 

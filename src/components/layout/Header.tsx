@@ -49,6 +49,11 @@ export const Header: React.FC<HeaderProps> = ({
           type: 'success',
           text: `+${res.newDreamsCount} new dream${res.newDreamsCount > 1 ? 's' : ''}`,
         });
+      } else if (res.newProspectiveTargetsCount && res.newProspectiveTargetsCount > 0) {
+        setSyncFeedback({
+          type: 'success',
+          text: `+${res.newProspectiveTargetsCount} new target${res.newProspectiveTargetsCount > 1 ? 's' : ''}`,
+        });
       } else {
         setSyncFeedback({
           type: 'success',

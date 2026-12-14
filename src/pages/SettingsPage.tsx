@@ -1017,7 +1017,7 @@ export const SettingsPage: React.FC = () => {
                   <span>Backup Verified Successfully</span>
                 </div>
                 <p>• {importCandidate.stats.dreamCount} dream entries ({importCandidate.stats.lucidCount} lucid)</p>
-                <p>• {importCandidate.stats.techniqueCount} technique logs</p>
+                <p>• {importCandidate.stats.techniqueCount} technique logs</p>{Boolean(importCandidate.stats.prospectiveTargetCount) && (<p>• {importCandidate.stats.prospectiveTargetCount} prospective memory targets</p>)}
                 {Boolean(importCandidate.stats.dreamSignCount) && (
                   <p>• {importCandidate.stats.dreamSignCount} dream signs</p>
                 )}

@@ -668,6 +668,7 @@ export const syncService = {
       pulledCount: importRes.dreamCount,
       newDreamsCount: importRes.newDreamsCount,
       pushedCount: mergedData.dreams.length,
+      newProspectiveTargetsCount: importRes.newProspectiveTargetsCount,
       timestamp: nowStr,
     };
   },
@@ -731,6 +732,7 @@ export const syncService = {
         const remoteEnvelope = (await getRes.json()) as EncryptedSyncEnvelope;
         let pulledCount = 0;
         let newDreamsCount = 0;
+        let newProspectiveTargetsCount = 0;
 
         // Check envelope revokedDeviceIds
         if (
@@ -788,6 +790,7 @@ export const syncService = {
           const importRes = await backupService.importData(validation.data, 'merge');
           pulledCount = importRes.dreamCount;
           newDreamsCount = importRes.newDreamsCount;
+          newProspectiveTargetsCount = importRes.newProspectiveTargetsCount;
         } else {
           throw new Error('Cloud vault returned an empty or malformed encrypted payload.');
         }
@@ -927,6 +930,7 @@ export const syncService = {
           pulledCount,
           newDreamsCount,
           pushedCount: fullLocalData.dreams.length,
+          newProspectiveTargetsCount,
           timestamp: nowStr,
         };
       } catch (err: unknown) {
